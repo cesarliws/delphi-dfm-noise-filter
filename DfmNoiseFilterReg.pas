@@ -2,6 +2,9 @@
 {*                                                                            *}
 {* DFM Noise Filter - IDE integration                                         *}
 {*                                                                            *}
+{* Copyright (c) 2026 Cesar Romero <cesarliws@gmail.com>                      *}
+{* Licensed under the MIT License. See LICENSE for details.                   *}
+{*                                                                            *}
 {* When a form designer opens, the form is captured as the IDE would save it  *}
 {* ("baseline", already containing the noise the IDE adds while loading) and  *}
 {* the .dfm on disk is kept ("original"). After the IDE saves the module, the  *}

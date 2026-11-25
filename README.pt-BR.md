@@ -74,3 +74,9 @@ O pacote cria os valores com o padrão na primeira vez que carrega.
 As duas units do núcleo compilam também com Free Pascal (`{$mode delphi}`). Os testes rodaram sobre cerca de 200 DFMs em texto de um projeto em produção:
 - identidade: todos iguais byte a byte (27 mil objetos, 170 mil propriedades);
 - merge: 374 casos sintéticos, com só ruído e com ruído mais edição, exclusão, inclusão, renomeação e reordenação, mais casos reais que voltam iguais ao controle de versão.
+
+## Licença
+
+MIT. Veja [LICENSE](LICENSE).
+
+Copyright (c) 2026 Cesar Romero <cesarliws@gmail.com>

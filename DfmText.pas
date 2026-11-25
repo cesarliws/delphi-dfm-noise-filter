@@ -1,6 +1,9 @@
 {******************************************************************************}
 {*                                                                            *}
-{* DDevExtensions - DFM text model                                            *}
+{* DFM Noise Filter - DFM text model                                          *}
+{*                                                                            *}
+{* Copyright (c) 2026 Cesar Romero <cesarliws@gmail.com>                      *}
+{* Licensed under the MIT License. See LICENSE for details.                   *}
 {*                                                                            *}
 {* Parses a text DFM into a tree of objects and raw property blocks and       *}
 {* writes it back byte-for-byte. Property values are never interpreted: the   *}

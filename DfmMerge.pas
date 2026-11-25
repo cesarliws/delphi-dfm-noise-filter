@@ -1,6 +1,9 @@
 {******************************************************************************}
 {*                                                                            *}
-{* DDevExtensions - DFM merge                                                 *}
+{* DFM Noise Filter - DFM merge                                               *}
+{*                                                                            *}
+{* Copyright (c) 2026 Cesar Romero <cesarliws@gmail.com>                      *}
+{* Licensed under the MIT License. See LICENSE for details.                   *}
 {*                                                                            *}
 {* Combines the DFM text the IDE is about to save ("Saved") with the DFM      *}
 {* text that was on disk when the form was opened ("Original"), keeping only  *}

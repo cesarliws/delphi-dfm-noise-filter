@@ -74,3 +74,9 @@ The package creates the values with their defaults the first time it loads.
 The two core units also compile with Free Pascal (`{$mode delphi}`). The tests ran over about 200 text DFMs from a production project:
 - identity: all byte-for-byte identical (27 thousand objects, 170 thousand properties);
 - merge: 374 synthetic cases, with noise only and with noise plus edits, deletions, insertions, renames and reordering, plus real cases that come back identical to version control.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
+
+Copyright (c) 2026 Cesar Romero <cesarliws@gmail.com>
