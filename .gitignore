@@ -17,3 +17,6 @@ tests/cases/
 tests/__pycache__/
 *.o
 *.ppu
+tests/dpr/*/actual.dpr
+*.dsk
+*.~*

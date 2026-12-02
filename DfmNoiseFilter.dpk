@@ -24,7 +24,7 @@ package DfmNoiseFilter;
 {$IMAGEBASE $400000}
 {$DEFINE RELEASE}
 {$ENDIF IMPLICITBUILDING}
-{$DESCRIPTION 'DFM Noise Filter (prototype)'}
+{$DESCRIPTION 'DFM Noise Filter'}
 {$DESIGNONLY}
 {$IMPLICITBUILD OFF}
 
@@ -36,6 +36,8 @@ requires
 contains
   DfmText in 'DfmText.pas',
   DfmMerge in 'DfmMerge.pas',
+  DprUses in 'DprUses.pas',
+  DprGuard in 'DprGuard.pas',
   DfmNoiseFilterReg in 'DfmNoiseFilterReg.pas';
 
 end.

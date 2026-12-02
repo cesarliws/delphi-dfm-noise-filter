@@ -26,12 +26,26 @@ A design-time package for Delphi 10.4 Sydney. It keeps the noise the IDE produce
 - **Known limitation**: if the IDE omits an inherited object in the same container where the user reordered objects, the object is put back, but may end up in another position in the file. This changes nothing when loading (an inherited object's position comes from the ancestor or from `[n]`), only the diff.
 - **Any error**: the file stays exactly as the IDE wrote it, and the error is shown in the log and in Messages.
 
+## The .dpr uses clause (optional)
+
+When the project structure changes (a unit added, removed or renamed, a form renamed, some Project Options), the IDE regenerates the whole `uses` clause of the `.dpr` from its own list of project units. `{$IFDEF}`/`{$ELSE}` blocks, comments and units it doesn't manage can be lost or moved, and a new unit can land inside a trailing `{$IFDEF}`.
+
+With **Keep the .dpr uses clause** on, the package keeps the text of each open `.dpr` and follows your own edits to it. When the IDE rewrites the clause, it's rebuilt from the previous text with only the real change, directly in the editor:
+
+- a unit removed from the project: only its line goes;
+- a unit added (or a unit the IDE adds itself, as `Vcl.Themes` for styles): it goes after the last entry outside any conditional directive;
+- a unit renamed (Save As), or a form renamed: only that entry changes, in place;
+- directives, comments, units without `in '...'` and duplicates in `{$IFDEF}`/`{$ELSE}` stay as they were.
+
+A change of the clause counts as the IDE's when a project notification came in the last 5 seconds, or when the `.dpr` isn't the file in the active editor. If a change can't be applied safely, the clause stays as the IDE wrote it and the log says why. The `begin..end` block (`Application.CreateForm`, title) is left as the IDE writes it. This option is off by default and, for now, was only tested with sample projects.
+
 ## Installation
 
 1. Open `DfmNoiseFilter.dpk` in Delphi 10.4, right-click the project and use **Build**, then **Install**.
 2. The menu is under **Tools → DFM Noise Filter**:
    - **Enabled**: turns the filter on/off. When off, the IDE saves as usual; useful as "save without filter".
    - **Close all forms**: closes all forms. Those that are the same as when they were opened (not counting what layouts compute) and whose `.pas` isn't modified are closed **without asking and without saving**; the others are closed normally, with the prompt. Inherited forms are closed before their parents.
+   - **Keep the .dpr uses clause when the IDE rewrites it** (off by default): see the section above.
    - **Save forms that only have IDE noise** (off by default): forms the IDE marks as modified only because of noise are saved silently. The file on disk doesn't change, and the IDE stops asking "save changes?" when closing. Only for forms open for more than 5 seconds, at most 3 times in a row per form. In forms that inherit from the same parent or share data modules, saving one marks the others as modified again, which is why it's off by default; prefer **Close all forms**.
    - **Log**: `errors only`, `one line per save` (default), `detailed` (what was discarded, grouped by container) and `diagnostic` (everything, line by line, plus copies of the files involved).
    - **Open log file**: opens `%TEMP%\DfmNoiseFilter\DfmNoiseFilter.log`.
@@ -48,6 +62,7 @@ The package creates the values with their defaults the first time it loads.
 | `Enabled` | boolean | on |
 | `AutoSaveNoise` | boolean | off |
 | `LogLevel` | integer | `1` (0 = errors only, 1 = one line per save, 2 = detailed, 3 = diagnostic) |
+| `ProtectDpr` | boolean | off |
 | `ManagedProps` | string | `TdxLayoutControl=Left,Top,Width,Height,TabOrder,ExplicitLeft,ExplicitTop,ExplicitWidth,ExplicitHeight` |
 
 `ManagedProps` lists, per container class, the child properties the container itself computes. They always stay as in the file, unless the component is new. To add another container, separate it with `;`, for example: `TdxLayoutControl=Left,Top,...;TMyPanel=Left,Top`. After editing, use **Reload settings from the registry**.
@@ -67,12 +82,16 @@ The package creates the values with their defaults the first time it loads.
 |---|---|
 | `DfmText.pas` | Text DFM parser/writer (byte-exact round trip) |
 | `DfmMerge.pas` | Snapshot comparison (`ComputeDfmChanges`) and merge (`MergeDfmText`) |
+| `DprUses.pas` | `.dpr` uses clause parser and merge (`MergeDprUses`) |
+| `DprGuard.pas` | `.dpr` integration with the IDE (project notifier, editor buffer) |
 | `DfmNoiseFilterReg.pas` | IDE integration (notifiers, menus, log) |
 | `tests/TestIdentity.dpr` | Reads and writes back every DFM in a folder and checks they're identical |
 | `tests/TestMerge.dpr` + `tests/gen_cases.py` | Generates cases with noise and with user edits from real DFMs and checks the merge |
+| `tests/TestDpr.dpr` + `tests/dpr/` | `.dpr` cases (before, as the IDE rewrote it, expected) and their check |
 
 The two core units also compile with Free Pascal (`{$mode delphi}`). The tests ran over about 200 text DFMs from a production project:
 - identity: all byte-for-byte identical (27 thousand objects, 170 thousand properties);
+- `.dpr`: 16 cases built from reported IDE behaviour (trailing `{$IFDEF}`, `{$IFDEF}`/`{$ELSE}` duplicates, comments, removal, Save As, form rename, styles, libraries);
 - merge: 374 synthetic cases, with noise only and with noise plus edits, deletions, insertions, renames and reordering, plus real cases that come back identical to version control.
 
 ## License

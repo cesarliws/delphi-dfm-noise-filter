@@ -89,6 +89,8 @@
         <DCCReference Include="designide.dcp"/>
         <DCCReference Include="DfmText.pas"/>
         <DCCReference Include="DfmMerge.pas"/>
+        <DCCReference Include="DprUses.pas"/>
+        <DCCReference Include="DprGuard.pas"/>
         <DCCReference Include="DfmNoiseFilterReg.pas"/>
         <BuildConfiguration Include="Debug">
             <Key>Cfg_2</Key>
