@@ -30,7 +30,7 @@ implementation
 uses
   Winapi.Windows, Winapi.ShellAPI, System.SysUtils, System.Classes, System.Contnrs,
   System.IOUtils, System.StrUtils, System.Win.Registry, Vcl.Menus, Vcl.ExtCtrls, Vcl.Forms, ToolsAPI, DesignIntf,
-  DfmText, DfmMerge;
+  DfmText, DfmMerge, DprGuard;
 
 const
   sGroupName = 'DFM Filter';
@@ -78,6 +78,9 @@ type
     FMenuRoot: TMenuItem;
     FMenuEnabled: TMenuItem;
     FMenuAutoSave: TMenuItem;
+    FMenuDpr: TMenuItem;
+    FDprGuard: TDprGuard;
+    FProtectDpr: Boolean;
     FMenuLog: array[TLogLevel] of TMenuItem;
     FAutoSaveTimer: TTimer;
     FOpenSettleTimer: TTimer; // takes the baselines again when forms finished opening
@@ -103,6 +106,9 @@ type
     procedure UpdateMenu;
     procedure MenuEnabledClick(Sender: TObject);
     procedure MenuAutoSaveClick(Sender: TObject);
+    procedure MenuDprClick(Sender: TObject);
+    procedure UpdateDprGuard;
+    procedure DprLog(const Msg: string; Level: TDprLogLevel);
     procedure SetLogLevel(Level: TLogLevel);
     procedure MenuLogQuietClick(Sender: TObject);
     procedure MenuLogNormalClick(Sender: TObject);
@@ -131,6 +137,7 @@ type
     procedure Park(const FormFileName: string; const Original, Baseline: AnsiString);
     procedure TextSaved(const FormFileName: string);
     procedure ReadParkedText(const FormFileName: string);
+    procedure DprFormRenamed;
 
     procedure Log(const Msg: string; Show: Boolean = False); // always
     procedure Info(const Msg: string);  // normal and up
@@ -501,6 +508,7 @@ begin
       begin
         Filter.TrackOpenModules;
         Filter.HookEditorMenus;
+        Filter.UpdateDprGuard;
       end;
     end);
 end;
@@ -511,6 +519,7 @@ var
 begin
   FreeAndNil(FAutoSaveTimer);
   FreeAndNil(FOpenSettleTimer);
+  FreeAndNil(FDprGuard);
   FreeAndNil(FPopupHooks); // restores the menus
   FreeAndNil(FParked);     // removes the text watchers
   UnregisterDesignNotification(FDesignNotification);
@@ -536,6 +545,7 @@ begin
   FLogLevel := llNormal;
   FAutoSave := False; // saving one form marks related forms as modified again
   FManagedProps := sDefaultManagedProps;
+  FProtectDpr := False;
   Reg := TRegistry.Create(KEY_READ);
   try
     if Reg.OpenKeyReadOnly(sRegKey) then
@@ -554,6 +564,8 @@ begin
         FAutoSave := Reg.ReadBool('AutoSaveNoise');
       if Reg.ValueExists('ManagedProps') then
         FManagedProps := Reg.ReadString('ManagedProps');
+      if Reg.ValueExists('ProtectDpr') then
+        FProtectDpr := Reg.ReadBool('ProtectDpr');
     end;
   finally
     Reg.Free;
@@ -573,6 +585,7 @@ begin
       Reg.WriteInteger('LogLevel', Ord(FLogLevel));
       Reg.WriteBool('AutoSaveNoise', FAutoSave);
       Reg.WriteString('ManagedProps', FManagedProps);
+      Reg.WriteBool('ProtectDpr', FProtectDpr);
       if Reg.ValueExists('Verbose') then
         Reg.DeleteValue('Verbose');
     end;
@@ -643,6 +656,8 @@ begin
   AddMenu(FMenuRoot, 'Close all forms (no "save changes?" for forms with only IDE noise)', MenuCloseAllClick);
   FMenuAutoSave := AddMenu(FMenuRoot, 'Save forms that only have IDE noise (no "save changes?" when closing)',
     MenuAutoSaveClick);
+  FMenuDpr := AddMenu(FMenuRoot, 'Keep the .dpr uses clause when the IDE rewrites it ({$IFDEF}, comments)',
+    MenuDprClick);
   AddMenu(FMenuRoot, '-', nil);
   for Level := Low(TLogLevel) to High(TLogLevel) do
   begin
@@ -673,6 +688,7 @@ begin
     Exit;
   FMenuEnabled.Checked := FEnabled;
   FMenuAutoSave.Checked := FAutoSave;
+  FMenuDpr.Checked := FProtectDpr;
   for Level := Low(TLogLevel) to High(TLogLevel) do
     FMenuLog[Level].Checked := Level = FLogLevel;
 end;
@@ -689,6 +705,7 @@ begin
   end
   else
     Log('disabled: forms are saved as the IDE writes them', True);
+  UpdateDprGuard;
 end;
 
 procedure TDfmNoiseFilter.MenuAutoSaveClick(Sender: TObject);
@@ -696,6 +713,52 @@ begin
   FAutoSave := not FAutoSave;
   SaveSettings;
   UpdateMenu;
+end;
+
+procedure TDfmNoiseFilter.MenuDprClick(Sender: TObject);
+begin
+  FProtectDpr := not FProtectDpr;
+  SaveSettings;
+  UpdateMenu;
+  UpdateDprGuard;
+end;
+
+{ The .dpr guard runs when the filter is enabled and the option is on. }
+procedure TDfmNoiseFilter.UpdateDprGuard;
+begin
+  try
+    if FEnabled and FProtectDpr then
+    begin
+      if FDprGuard = nil then
+      begin
+        FDprGuard := TDprGuard.Create(DprLog);
+        FDprGuard.TrackProjects;
+        Info('.dpr uses clause: kept when the IDE rewrites it');
+      end;
+    end
+    else if FDprGuard <> nil then
+    begin
+      FreeAndNil(FDprGuard);
+      Info('.dpr uses clause: not watched');
+    end;
+  except
+    on E: Exception do
+      Log('error in the .dpr guard: ' + E.Message, True);
+  end;
+end;
+
+procedure TDfmNoiseFilter.DprLog(const Msg: string; Level: TDprLogLevel);
+begin
+  if Level = dlNormal then
+    Info(Msg)
+  else
+    Debug(Msg);
+end;
+
+procedure TDfmNoiseFilter.DprFormRenamed;
+begin
+  if FDprGuard <> nil then
+    FDprGuard.FormRenamed;
 end;
 
 procedure TDfmNoiseFilter.MenuLogQuietClick(Sender: TObject);
@@ -741,6 +804,7 @@ begin
   for I := 0 to FTrackers.Count - 1 do
     ApplyManagedProps(TFormTracker(FTrackers[I]).FChanges);
   HookEditorMenus;
+  UpdateDprGuard;
   Log('settings reloaded; managed properties: ' + FManagedProps, True);
 end;
 
@@ -1650,6 +1714,8 @@ var
 begin
   if Screen.FormCount <> FHookedFormCount then
     HookEditorMenus; // a new edit window may have been opened
+  if FDprGuard <> nil then
+    FDprGuard.Tick;
   CheckParked;
   if not FEnabled or not FAutoSave then
     Exit;
@@ -2088,9 +2154,20 @@ begin
 end;
 
 procedure TFormNotifier.ComponentRenamed(ComponentHandle: TOTAHandle; const OldName, NewName: string);
+var
+  NTA: INTAFormEditor;
 begin
-  if FTracker <> nil then
-    FTracker.ComponentRenamed(OldName, NewName);
+  if FTracker = nil then
+    Exit;
+  FTracker.ComponentRenamed(OldName, NewName);
+  // the form itself renamed: the IDE changes its {Form} comment in the .dpr
+  try
+    if (Filter <> nil) and (OldName <> '') and Supports(FTracker.FFormEditor, INTAFormEditor, NTA) and
+       (NTA.FormDesigner <> nil) and (NTA.FormDesigner.Root <> nil) and
+       SameText(NTA.FormDesigner.Root.Name, NewName) then
+      Filter.DprFormRenamed;
+  except
+  end;
 end;
 
 { TIDENotifier }
